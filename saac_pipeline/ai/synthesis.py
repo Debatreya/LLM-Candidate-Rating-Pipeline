@@ -1,0 +1,323 @@
+"""Report synthesis and generation."""
+
+import json
+from datetime import datetime
+from typing import Dict, List, Optional
+import logging
+
+from saac_pipeline.models import (
+    CandidateData, AnalysisResult, ScoringRubric, CandidateReport, 
+    Role, ProcessingRecord, ProcessingStatus
+)
+from saac_pipeline.config import config
+from saac_pipeline.utils import setup_logging
+from saac_pipeline.ai import GeminiClient
+
+
+class ReportSynthesizer:
+    """Synthesizes analysis results into final reports."""
+    
+    def __init__(self, rubric: ScoringRubric):
+        self.rubric = rubric
+        self.gemini = GeminiClient()
+        self.logger = setup_logging()
+    
+    async def synthesize_report(
+        self,
+        candidate: CandidateData,
+        analysis_results: List[AnalysisResult],
+        resume_text: Optional[str] = None
+    ) -> CandidateReport:
+        """Create final synthesized report from all analysis results."""
+        
+        start_time = datetime.now()
+        
+        # Prepare data for final synthesis
+        analysis_summaries = {}
+        for result in analysis_results:
+            analysis_summaries[result.aspect] = result.summary
+        
+        # Get candidate's skill ratings
+        skill_ratings = candidate.get_skill_ratings()
+        
+        # Create final synthesis prompt
+        synthesis_prompt = self._create_synthesis_prompt(
+            candidate, analysis_summaries, skill_ratings, resume_text
+        )
+        
+        # Generate final report
+        synthesis_response = await self.gemini.generate_content(
+            synthesis_prompt, temperature=0.3, max_tokens=6000
+        )
+        
+        if not synthesis_response:
+            raise Exception("Failed to generate synthesis report")
+        
+        # Parse the response to extract structured data
+        report_data = self._parse_synthesis_response(synthesis_response, candidate)
+        
+        # Calculate processing duration
+        processing_duration = (datetime.now() - start_time).total_seconds()
+        report_data["processing_duration"] = processing_duration
+        
+        # Create final report
+        report = CandidateReport(**report_data)
+        
+        return report
+    
+    def _create_synthesis_prompt(
+        self,
+        candidate: CandidateData,
+        analysis_summaries: Dict[str, str],
+        skill_ratings: Dict[str, int],
+        resume_text: Optional[str]
+    ) -> str:
+        """Create the final synthesis prompt."""
+        
+        rubric_json = {
+            "total_points": self.rubric.total_points,
+            "categories": {}
+        }
+        
+        for key, category in self.rubric.categories.items():
+            rubric_json["categories"][key] = {
+                "name": category.name,
+                "points": category.points,
+                "scoring_guide": category.scoring_guide
+            }
+        
+        prompt = f"""You are the final screening assistant for the SAAC. I am providing you with all data and AI-generated analysis for a single candidate. Your task is to synthesize everything into a final report with precise scoring.
+
+**SCORING RUBRIC (Strictly follow this):**
+{json.dumps(rubric_json, indent=2)}
+
+**CANDIDATE'S RAW DATA:**
+- Name: {candidate.full_name}
+- Roll Number: {candidate.roll_number}
+- Role: {candidate.role.value}
+- Motivation: {candidate.motivation}
+- Time Commitment: {candidate.time_commitment}
+- Email: {candidate.email}
+
+**SELF-RATED SKILLS:**
+{json.dumps(skill_ratings, indent=2)}
+
+**PRE-ANALYSIS SUMMARIES:**
+{json.dumps(analysis_summaries, indent=2)}
+
+**INSTRUCTIONS:**
+1. Score each rubric category based on the evidence provided
+2. Provide specific justification for each score
+3. Generate executive summary, detailed analysis, red flags, and interview questions
+4. Make a final recommendation
+
+**REQUIRED OUTPUT FORMAT (JSON):**
+{{
+    "final_score": [calculated total score],
+    "category_scores": {{
+        "category_key": [score for this category],
+        ...
+    }},
+    "executive_summary": [
+        "Bullet point 1 - key strength/weakness",
+        "Bullet point 2 - another key insight", 
+        "Bullet point 3 - final recommendation summary"
+    ],
+    "motivation_analysis": "Analysis of their motivation and cultural fit",
+    "technical_analysis": "Analysis of their technical skills and competence",
+    "project_analysis": "Analysis of their project portfolio and experience", 
+    "collaboration_analysis": "Analysis of their collaboration and teamwork potential",
+    "recommendation": "Strong Recommend for Interview|Borderline - Conditional Interview|Reject - Not a Fit",
+    "red_flags": [
+        "List any concerns or red flags",
+        "Each as separate list item"
+    ],
+    "interview_questions": [
+        "Personalized question 1 based on their specific background",
+        "Personalized question 2 addressing any gaps or areas to probe",
+        "Personalized question 3 to assess cultural fit"
+    ],
+    "scoring_justification": {{
+        "category_key": "Detailed explanation of why this score was assigned based on evidence",
+        ...
+    }}
+}}
+
+Be thorough, fair, and evidence-based. Each score should be justified by specific evidence from the analysis."""
+
+        return prompt
+    
+    def _parse_synthesis_response(
+        self, response: str, candidate: CandidateData
+    ) -> Dict:
+        """Parse the synthesis response into structured data."""
+        
+        try:
+            # Try to extract JSON from the response
+            json_start = response.find('{')
+            json_end = response.rfind('}') + 1
+            
+            if json_start != -1 and json_end != -1:
+                json_str = response[json_start:json_end]
+                parsed_data = json.loads(json_str)
+                
+                # Validate required fields and add metadata
+                report_data = {
+                    "full_name": candidate.full_name,
+                    "roll_number": candidate.roll_number,
+                    "role": candidate.role,
+                    "timestamp": candidate.timestamp,
+                    "processed_at": datetime.now(),
+                    "max_score": self.rubric.total_points,
+                    "analysis_results": [],  # We'll populate this separately if needed
+                }
+                
+                # Add parsed data
+                report_data.update(parsed_data)
+                
+                # Ensure scores are valid
+                if "final_score" not in report_data:
+                    report_data["final_score"] = sum(parsed_data.get("category_scores", {}).values())
+                
+                if "category_scores" not in report_data:
+                    # Fallback scoring if AI didn't provide category breakdown
+                    total_categories = len(self.rubric.categories)
+                    avg_score_per_category = report_data["final_score"] / total_categories
+                    report_data["category_scores"] = {
+                        key: int(avg_score_per_category * cat.points / (self.rubric.total_points / total_categories))
+                        for key, cat in self.rubric.categories.items()
+                    }
+                
+                return report_data
+                
+        except json.JSONDecodeError as e:
+            self.logger.error(f"Failed to parse synthesis JSON: {e}")
+        
+        # Fallback: create basic report structure if parsing fails
+        self.logger.warning(f"Using fallback report generation for {candidate.roll_number}")
+        
+        return self._create_fallback_report(candidate, response)
+    
+    def _create_fallback_report(self, candidate: CandidateData, response: str) -> Dict:
+        """Create a fallback report if AI response parsing fails."""
+        
+        # Basic scoring based on available data
+        skill_ratings = candidate.get_skill_ratings()
+        avg_skill_rating = sum(skill_ratings.values()) / len(skill_ratings) if skill_ratings else 2
+        
+        # Simple scoring heuristic
+        base_score = int((avg_skill_rating / 5) * 60)  # 60% max from skills
+        
+        # Add points for having key information
+        if candidate.motivation and len(candidate.motivation) > 50:
+            base_score += 10
+        if candidate.github_url or candidate.designer_portfolio_url:
+            base_score += 10
+        if candidate.complex_project_description or candidate.best_project_description:
+            base_score += 15
+        
+        # Cap at max score
+        final_score = min(base_score, self.rubric.total_points)
+        
+        # Distribute score across categories
+        category_scores = {}
+        points_per_category = final_score / len(self.rubric.categories)
+        
+        for key, category in self.rubric.categories.items():
+            category_scores[key] = int(points_per_category * (category.points / (self.rubric.total_points / len(self.rubric.categories))))
+        
+        return {
+            "full_name": candidate.full_name,
+            "roll_number": candidate.roll_number,
+            "role": candidate.role,
+            "timestamp": candidate.timestamp,
+            "processed_at": datetime.now(),
+            "final_score": final_score,
+            "category_scores": category_scores,
+            "max_score": self.rubric.total_points,
+            "analysis_results": [],
+            "executive_summary": [
+                f"Candidate scored {final_score}/{self.rubric.total_points} points",
+                f"Average skill self-rating: {avg_skill_rating:.1f}/5",
+                "Recommend manual review due to automated analysis limitations"
+            ],
+            "motivation_analysis": candidate.motivation[:200] + "..." if candidate.motivation else "No motivation provided",
+            "technical_analysis": f"Self-reported skills average {avg_skill_rating:.1f}/5. Manual technical assessment recommended.",
+            "project_analysis": "Project details available but require manual review.",
+            "collaboration_analysis": "Collaboration potential needs manual assessment.",
+            "recommendation": "Manual Review Required",
+            "red_flags": ["Automated analysis incomplete - requires manual review"],
+            "interview_questions": [
+                f"Can you elaborate on your experience with {candidate.role.value.lower()} technologies?",
+                "Tell us more about your most challenging project and your specific role in it.",
+                "How do you see yourself contributing to SAAC's mission and goals?"
+            ]
+        }
+
+
+class ReportManager:
+    """Manages report generation and storage."""
+    
+    def __init__(self):
+        self.logger = setup_logging()
+    
+    async def generate_and_save_report(
+        self,
+        candidate: CandidateData,
+        analysis_results: List[AnalysisResult],
+        rubric: ScoringRubric,
+        resume_text: Optional[str] = None
+    ) -> CandidateReport:
+        """Generate a complete report and save it."""
+        
+        try:
+            # Generate report
+            synthesizer = ReportSynthesizer(rubric)
+            report = await synthesizer.synthesize_report(
+                candidate, analysis_results, resume_text
+            )
+            
+            # Save report to file
+            report_path = config.paths.get_report_path(candidate.roll_number, candidate.role.value)
+            
+            with open(report_path, 'w', encoding='utf-8') as f:
+                f.write(report.to_report_text())
+            
+            self.logger.info(f"Saved report for {candidate.roll_number} to {report_path}")
+            
+            return report
+            
+        except Exception as e:
+            self.logger.error(f"Error generating report for {candidate.roll_number}: {e}")
+            raise
+    
+    def create_processing_record(
+        self,
+        candidate: CandidateData,
+        report: Optional[CandidateReport] = None,
+        error: Optional[str] = None
+    ) -> ProcessingRecord:
+        """Create a processing record for tracking."""
+        
+        if report:
+            status = ProcessingStatus.COMPLETED
+            final_score = report.final_score
+            error_message = None
+        elif error:
+            status = ProcessingStatus.FAILED
+            final_score = 0
+            error_message = error
+        else:
+            status = ProcessingStatus.PENDING
+            final_score = 0
+            error_message = None
+        
+        return ProcessingRecord(
+            timestamp=candidate.timestamp,
+            roll_number=candidate.roll_number,
+            full_name=candidate.full_name,
+            final_score=final_score,
+            status=status,
+            processed_at=datetime.now(),
+            error_message=error_message
+        )

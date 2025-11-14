@@ -1,0 +1,12 @@
+.venv
+.env
+copilot_prompt.txt
+uv.lock
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+logs/
+pipeline.log
+/Resumes/
+/Input/*
