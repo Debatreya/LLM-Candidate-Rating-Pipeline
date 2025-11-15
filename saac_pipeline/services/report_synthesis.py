@@ -11,7 +11,7 @@ from saac_pipeline.models import (
 )
 from saac_pipeline.config import config
 from saac_pipeline.utils import setup_logging
-from saac_pipeline.services.gemini_client import GeminiClient
+from saac_pipeline.services.ai import GeminiClient
 
 
 class ReportSynthesizer:

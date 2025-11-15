@@ -10,7 +10,7 @@ from saac_pipeline.models import CandidateData, Role, ProcessingRecord, Processi
 from saac_pipeline.config import config
 from saac_pipeline.utils import setup_logging
 from saac_pipeline.core.processors import DataProcessor, ResumeProcessor
-from saac_pipeline.services.gemini_client import (
+from saac_pipeline.services.ai import (
     RubricGenerator, ResumeAnalyzer, GitHubAnalyzer, 
     ProjectAnalyzer, CollaborationAnalyzer
 )

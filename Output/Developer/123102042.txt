@@ -1,0 +1,46 @@
+================================================================================
+SAAC CANDIDATE EVALUATION REPORT
+================================================================================
+Candidate: Yashika Choudhary
+Roll Number: 123102042
+Role: Role.DEVELOPER
+Processed: 2025-11-15 17:05:26
+
+FINAL SCORE: 16/100
+
+SCORE BREAKDOWN:
+  • core_technical_skills: 6 points
+  • version_control_collaboration: 4 points
+  • project_portfolio_experience: 4 points
+  • architectural_understanding_problem_solving: 1 points
+
+EXECUTIVE SUMMARY:
+  • Candidate scored 16/100 points
+  • Average skill self-rating: 0.5/5
+  • Recommend manual review due to automated analysis limitations
+
+DETAILED ANALYSIS:
+
+Motivation & Fit:
+  I want to join SAAC because it plays a crucial role in creating impactful changes on campus through structured dialogue and initiatives. I'm passionate about contributing to the college’s development ...
+
+Technical Prowess:
+  Self-reported skills average 0.5/5. Manual technical assessment recommended.
+
+Project Portfolio:
+  Project details available but require manual review.
+
+Collaboration Potential:
+  Collaboration potential needs manual assessment.
+
+🚩 RED FLAGS / CONCERNS:
+  • Automated analysis incomplete - requires manual review
+
+💡 SUGGESTED INTERVIEW QUESTIONS:
+  • Can you elaborate on your experience with developer technologies?
+  • Tell us more about your most challenging project and your specific role in it.
+  • How do you see yourself contributing to SAAC's mission and goals?
+
+RECOMMENDATION: Manual Review Required
+
+================================================================================
