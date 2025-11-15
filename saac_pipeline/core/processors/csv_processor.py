@@ -25,6 +25,13 @@ class CSVProcessor:
             try:
                 df = pd.read_csv(config.paths.screening_csv)
                 for _, row in df.iterrows():
+                    # Handle NaN values for error_message
+                    error_msg = row.get('error_message')
+                    if pd.isna(error_msg):
+                        error_msg = None
+                    elif error_msg == '':
+                        error_msg = None
+                    
                     record = ProcessingRecord(
                         timestamp=row['timestamp'],
                         roll_number=str(row['roll_number']),
@@ -32,7 +39,7 @@ class CSVProcessor:
                         final_score=row.get('final_score', 0),
                         status=ProcessingStatus(row.get('status', 'completed')),
                         processed_at=pd.to_datetime(row.get('processed_at', datetime.now())),
-                        error_message=row.get('error_message')
+                        error_message=error_msg
                     )
                     self.processed_records[str(row['roll_number'])] = record
                     
@@ -74,18 +81,7 @@ class CSVProcessor:
             self.logger.error(f"Error fetching CSV data: {e}")
             raise
     
-    def get_unprocessed_candidates(self, all_candidates: List) -> List:
-        """Filter out already processed candidates."""
-        unprocessed = []
-        for candidate in all_candidates:
-            if candidate.roll_number not in self.processed_records:
-                unprocessed.append(candidate)
-            else:
-                existing_record = self.processed_records[candidate.roll_number]
-                if existing_record.status == ProcessingStatus.FAILED:
-                    unprocessed.append(candidate)
-                    
-        return unprocessed
+
     
     def save_processing_records(self, records: List[ProcessingRecord]) -> None:
         """Save processing records to CSV."""

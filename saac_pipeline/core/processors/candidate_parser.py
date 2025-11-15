@@ -88,7 +88,7 @@ class CandidateParser:
         """Map developer-specific fields."""
         dev_mappings = {
             # Profile URLs
-            'github_url': ['GitHub Profile URL', 'github'],
+            'github_url': ['github_url', 'GitHub Profile URL', 'github'],
             'portfolio_url': ['Portfolio/Personal Website', 'portfolio'],
             'linkedin_url': ['LinkedIn Profile', 'LinkedIn Profile.1'],
             

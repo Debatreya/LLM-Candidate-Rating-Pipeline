@@ -182,6 +182,9 @@ class CandidateReport(BaseModel):
     # Analysis results
     analysis_results: List[AnalysisResult]
     
+    # Data sources analyzed
+    data_sources: Optional[Dict[str, str]] = None
+    
     # Summary sections
     executive_summary: List[str]
     motivation_analysis: str
@@ -213,6 +216,13 @@ class CandidateReport(BaseModel):
         lines.append(f"Role: {self.role}")
         lines.append(f"Processed: {self.processed_at.strftime('%Y-%m-%d %H:%M:%S')}")
         lines.append("")
+        
+        # Sources Analyzed
+        if self.data_sources:
+            lines.append("SOURCES ANALYZED:")
+            for source, status in self.data_sources.items():
+                lines.append(f"  • {source}: {status}")
+            lines.append("")
         
         # Final Score
         lines.append(f"FINAL SCORE: {self.final_score}/{self.max_score}")

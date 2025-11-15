@@ -40,9 +40,12 @@ class ReportSynthesizer:
         # Get candidate's skill ratings
         skill_ratings = candidate.get_skill_ratings()
         
+        # Create data sources tracking
+        data_sources = self._create_data_sources_summary(candidate, analysis_results, resume_text)
+        
         # Create final synthesis prompt
         synthesis_prompt = self._create_synthesis_prompt(
-            candidate, analysis_summaries, skill_ratings, resume_text
+            candidate, analysis_summaries, skill_ratings, resume_text, data_sources
         )
         
         # Generate final report
@@ -54,7 +57,7 @@ class ReportSynthesizer:
             raise Exception("Failed to generate synthesis report")
         
         # Parse the response to extract structured data
-        report_data = self._parse_synthesis_response(synthesis_response, candidate)
+        report_data = self._parse_synthesis_response(synthesis_response, candidate, data_sources)
         
         # Calculate processing duration
         processing_duration = (datetime.now() - start_time).total_seconds()
@@ -70,7 +73,8 @@ class ReportSynthesizer:
         candidate: CandidateData,
         analysis_summaries: Dict[str, str],
         skill_ratings: Dict[str, int],
-        resume_text: Optional[str]
+        resume_text: Optional[str],
+        data_sources: Dict[str, str]
     ) -> str:
         """Create the final synthesis prompt."""
         
@@ -115,6 +119,9 @@ class ReportSynthesizer:
 **PRE-ANALYSIS SUMMARIES:**
 {json.dumps(analysis_summaries, indent=2)}
 
+**DATA SOURCES STATUS:**
+{json.dumps(data_sources, indent=2)}
+
 **SCORING APPROACH:**
 {"CRITICAL: Resume analysis failed - weight form responses at 70% and external analysis at 30%. Self-reported skills should be trusted unless contradicted by evidence." if not resume_processed else "Balance all sources of evidence equally"}
 
@@ -140,6 +147,12 @@ class ReportSynthesizer:
     "category_scores": {{
         "category_key": [score for this category],
         ...
+    }},
+    "data_sources": {{
+        "Resume": "Successfully analyzed: [brief summary]|Failed to process: [reason]|Not provided",
+        "GitHub": "Successfully analyzed: [brief summary]|Profile inaccessible: [reason]|Not provided",
+        "LinkedIn": "Successfully analyzed: [brief summary]|Profile inaccessible: [reason]|Not provided", 
+        "Form Responses": "Comprehensive data provided|Limited responses|Incomplete data"
     }},
     "executive_summary": [
         "Bullet point 1 - key strength/weakness",
@@ -170,8 +183,67 @@ Be thorough, fair, and evidence-based. Each score should be justified by specifi
 
         return prompt
     
+    def _create_data_sources_summary(
+        self, 
+        candidate: CandidateData, 
+        analysis_results: List[AnalysisResult], 
+        resume_text: Optional[str]
+    ) -> Dict[str, str]:
+        """Create a summary of what data sources were analyzed."""
+        data_sources = {}
+        
+        # Resume Analysis
+        if resume_text and len(resume_text.strip()) > 100:
+            # Check if resume contains meaningful content
+            if len(resume_text) > 500:
+                data_sources["Resume"] = f"Successfully analyzed: {len(resume_text)} characters of resume content including experience and projects"
+            else:
+                data_sources["Resume"] = f"Partially processed: {len(resume_text)} characters, limited content available"
+        else:
+            data_sources["Resume"] = "Failed to process: Resume file may be corrupted, empty, or inaccessible"
+        
+        # GitHub Analysis
+        github_analysis = next((r for r in analysis_results if r.aspect == "github_analysis"), None)
+        if candidate.github_url:
+            if github_analysis and "error" not in github_analysis.summary.lower():
+                if "inaccessible" in github_analysis.summary.lower():
+                    data_sources["GitHub"] = f"Profile inaccessible: {candidate.github_url} exists but may be private or empty"
+                else:
+                    data_sources["GitHub"] = f"Successfully analyzed: Profile activity and repositories from {candidate.github_url}"
+            else:
+                data_sources["GitHub"] = f"Analysis failed: Unable to access or analyze {candidate.github_url}"
+        else:
+            data_sources["GitHub"] = "Not provided: No GitHub URL submitted in application"
+        
+        # LinkedIn Analysis (currently not implemented but placeholder)
+        if candidate.linkedin_url:
+            data_sources["LinkedIn"] = f"Profile provided: {candidate.linkedin_url} (manual review recommended)"
+        else:
+            data_sources["LinkedIn"] = "Not provided: No LinkedIn URL submitted in application"
+        
+        # Form Responses Analysis
+        response_quality = []
+        if candidate.motivation and len(candidate.motivation) > 100:
+            response_quality.append("detailed motivation")
+        if (candidate.complex_project_description and len(candidate.complex_project_description) > 100) or \
+           (candidate.best_project_description and len(candidate.best_project_description) > 100):
+            response_quality.append("comprehensive project description")
+        if candidate.additional_skills:
+            response_quality.append("additional technical skills listed")
+        if candidate.git_workflow_description:
+            response_quality.append("team workflow described")
+        
+        if len(response_quality) >= 3:
+            data_sources["Form Responses"] = f"Comprehensive data: {', '.join(response_quality)} plus complete skill ratings"
+        elif len(response_quality) >= 1:
+            data_sources["Form Responses"] = f"Adequate data: {', '.join(response_quality)} with self-reported skill ratings"
+        else:
+            data_sources["Form Responses"] = "Limited data: Basic information and skill ratings only"
+        
+        return data_sources
+    
     def _parse_synthesis_response(
-        self, response: str, candidate: CandidateData
+        self, response: str, candidate: CandidateData, data_sources: Dict[str, str]
     ) -> Dict:
         """Parse the synthesis response into structured data."""
         
@@ -198,6 +270,10 @@ Be thorough, fair, and evidence-based. Each score should be justified by specifi
                 # Add parsed data
                 report_data.update(parsed_data)
                 
+                # Ensure data_sources is included (use AI response or fallback to our analysis)
+                if "data_sources" not in report_data:
+                    report_data["data_sources"] = data_sources
+                
                 # Ensure scores are valid
                 if "final_score" not in report_data:
                     report_data["final_score"] = sum(parsed_data.get("category_scores", {}).values())
@@ -219,9 +295,9 @@ Be thorough, fair, and evidence-based. Each score should be justified by specifi
         # Fallback: create basic report structure if parsing fails
         self.logger.warning(f"Using fallback report generation for {candidate.roll_number}")
         
-        return self._create_fallback_report(candidate, response)
+        return self._create_fallback_report(candidate, response, data_sources)
     
-    def _create_fallback_report(self, candidate: CandidateData, response: str) -> Dict:
+    def _create_fallback_report(self, candidate: CandidateData, response: str, data_sources: Dict[str, str]) -> Dict:
         """Create a fallback report if AI response parsing fails."""
         
         # Enhanced scoring based on available data
@@ -279,6 +355,7 @@ Be thorough, fair, and evidence-based. Each score should be justified by specifi
             "category_scores": category_scores,
             "max_score": self.rubric.total_points,
             "analysis_results": [],
+            "data_sources": data_sources,
             "executive_summary": [
                 f"Candidate scored {final_score}/{self.rubric.total_points} points",
                 f"Average skill self-rating: {avg_skill_rating:.1f}/5",
