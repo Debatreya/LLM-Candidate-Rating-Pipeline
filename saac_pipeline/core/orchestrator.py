@@ -181,22 +181,22 @@ class PipelineOrchestrator:
                 "technical_skills": RubricCategory(
                     name="Technical Skills & Proficiency",
                     points=35,
-                    scoring_guide="Assess proficiency in Next.js, TypeScript, TailwindCSS, Git, APIs, databases, and authentication systems based on self-ratings and evidence."
+                    scoring_guide="Score 0-10: Basic skills (1-2 avg rating). Score 11-25: Intermediate skills (3 avg rating). Score 26-35: Advanced skills (4-5 avg rating). Weight self-ratings heavily if resume analysis failed."
                 ),
                 "project_portfolio": RubricCategory(
                     name="Project Portfolio & Experience", 
                     points=30,
-                    scoring_guide="Evaluate complexity and quality of projects, GitHub activity, open source contributions, and practical experience."
+                    scoring_guide="Score 0-8: No/minimal projects. Score 9-20: Basic projects with some complexity. Score 21-30: Advanced projects with detailed descriptions, GitHub links, or live demos."
                 ),
                 "collaboration": RubricCategory(
                     name="Collaboration & Teamwork",
                     points=20,
-                    scoring_guide="Assess Git workflow knowledge, team experience, and ability to work in collaborative development environments."
+                    scoring_guide="Score 0-5: No team experience. Score 6-13: Some Git knowledge, basic team work. Score 14-20: Strong Git workflow understanding, clear team experience."
                 ),
                 "motivation": RubricCategory(
                     name="Motivation & Cultural Fit",
                     points=15,
-                    scoring_guide="Evaluate motivation to join SAAC, time commitment, and alignment with organizational goals."
+                    scoring_guide="Score 0-4: Generic motivation. Score 5-10: Good understanding of SAAC. Score 11-15: Excellent motivation, high time commitment, clear alignment."
                 )
             }
         else:  # Designer
@@ -204,22 +204,22 @@ class PipelineOrchestrator:
                 "design_skills": RubricCategory(
                     name="Design Skills & Tools",
                     points=35,
-                    scoring_guide="Assess proficiency in Figma, UI/UX design, prototyping, design systems, and responsive design based on self-ratings."
+                    scoring_guide="Score 0-10: Basic design knowledge (1-2 avg rating). Score 11-25: Intermediate Figma/UI skills (3 avg rating). Score 26-35: Advanced design system knowledge (4-5 avg rating)."
                 ),
                 "portfolio": RubricCategory(
                     name="Portfolio & Project Quality",
                     points=30,
-                    scoring_guide="Evaluate design portfolio quality, project complexity, design process understanding, and real-world application."
+                    scoring_guide="Score 0-8: No portfolio/minimal projects. Score 9-20: Good portfolio with some complexity. Score 21-30: Excellent portfolio with detailed process, multiple projects."
                 ),
                 "collaboration": RubricCategory(
                     name="Developer Collaboration",
                     points=20,
-                    scoring_guide="Assess experience working with developers, design handoff processes, and understanding of web technologies."
+                    scoring_guide="Score 0-5: No dev collaboration. Score 6-13: Some understanding of handoff/web tech. Score 14-20: Strong dev collaboration experience."
                 ),
                 "motivation": RubricCategory(
                     name="Motivation & Process",
                     points=15,
-                    scoring_guide="Evaluate design approach methodology, motivation to join SAAC, and systematic thinking about design problems."
+                    scoring_guide="Score 0-4: Generic design interest. Score 5-10: Good design process understanding. Score 11-15: Excellent systematic approach and motivation."
                 )
             }
         

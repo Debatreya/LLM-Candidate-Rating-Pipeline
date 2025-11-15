@@ -4,18 +4,18 @@ SAAC CANDIDATE EVALUATION REPORT
 Candidate: Yashika Choudhary
 Roll Number: 123102042
 Role: Role.DEVELOPER
-Processed: 2025-11-15 17:05:26
+Processed: 2025-11-15 18:07:00
 
-FINAL SCORE: 16/100
+FINAL SCORE: 47/100
 
 SCORE BREAKDOWN:
-  • core_technical_skills: 6 points
-  • version_control_collaboration: 4 points
-  • project_portfolio_experience: 4 points
-  • architectural_understanding_problem_solving: 1 points
+  • core_web_development_proficiency: 21 points
+  • version_control_collaboration: 14 points
+  • project_portfolio_practical_application: 9 points
+  • code_quality_maintainability: 2 points
 
 EXECUTIVE SUMMARY:
-  • Candidate scored 16/100 points
+  • Candidate scored 47/100 points
   • Average skill self-rating: 0.5/5
   • Recommend manual review due to automated analysis limitations
 

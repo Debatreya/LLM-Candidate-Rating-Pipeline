@@ -86,7 +86,17 @@ class ReportSynthesizer:
                 "scoring_guide": category.scoring_guide
             }
         
+        # Check if resume was properly processed
+        resume_processed = resume_text and len(resume_text.strip()) > 100
+        
         prompt = f"""You are the final screening assistant for the SAAC. I am providing you with all data and AI-generated analysis for a single candidate. Your task is to synthesize everything into a final report with precise scoring.
+
+**IMPORTANT SCORING GUIDELINES:**
+- Use the FULL scoring range (0-100 points total)
+- Most candidates should score between 30-80 points (avoid extreme low/high scores)
+- Weight self-reported skills heavily when resume analysis is limited
+- Give credit for detailed project descriptions and clear motivation
+- {"RESUME WARNING: Resume processing failed or incomplete - rely heavily on form data" if not resume_processed else "Resume successfully processed"}
 
 **SCORING RUBRIC (Strictly follow this):**
 {json.dumps(rubric_json, indent=2)}
@@ -99,11 +109,17 @@ class ReportSynthesizer:
 - Time Commitment: {candidate.time_commitment}
 - Email: {candidate.email}
 
-**SELF-RATED SKILLS:**
+**SELF-RATED SKILLS (Weight heavily if resume failed):**
 {json.dumps(skill_ratings, indent=2)}
 
 **PRE-ANALYSIS SUMMARIES:**
 {json.dumps(analysis_summaries, indent=2)}
+
+**SCORING APPROACH:**
+{"CRITICAL: Resume analysis failed - weight form responses at 70% and external analysis at 30%. Self-reported skills should be trusted unless contradicted by evidence." if not resume_processed else "Balance all sources of evidence equally"}
+
+**SELF-REPORTED SKILLS ANALYSIS:**
+{"IMPORTANT: Since resume processing failed, treat self-reported technical skills as primary evidence. A candidate rating themselves 4/5 in TypeScript, Git, APIs, Database should score well in technical categories unless other evidence contradicts this." if not resume_processed else "Use self-reported skills to validate other evidence sources."}
 
 **INSTRUCTIONS:**
 1. Score each rubric category based on the evidence provided
@@ -201,23 +217,43 @@ Be thorough, fair, and evidence-based. Each score should be justified by specifi
     def _create_fallback_report(self, candidate: CandidateData, response: str) -> Dict:
         """Create a fallback report if AI response parsing fails."""
         
-        # Basic scoring based on available data
+        # Enhanced scoring based on available data
         skill_ratings = candidate.get_skill_ratings()
-        avg_skill_rating = sum(skill_ratings.values()) / len(skill_ratings) if skill_ratings else 2
+        avg_skill_rating = sum(skill_ratings.values()) / len(skill_ratings) if skill_ratings else 2.5
         
-        # Simple scoring heuristic
-        base_score = int((avg_skill_rating / 5) * 60)  # 60% max from skills
+        # More generous baseline scoring (30-70 range instead of 0-60)
+        base_score = int(30 + (avg_skill_rating / 5) * 40)  # Start at 30, up to 70 from skills
         
-        # Add points for having key information
-        if candidate.motivation and len(candidate.motivation) > 50:
-            base_score += 10
+        # Bonus points for detailed responses
+        if candidate.motivation and len(candidate.motivation) > 100:
+            base_score += 8
+        elif candidate.motivation and len(candidate.motivation) > 50:
+            base_score += 5
+            
+        # GitHub/Portfolio bonus
         if candidate.github_url or candidate.designer_portfolio_url:
-            base_score += 10
-        if candidate.complex_project_description or candidate.best_project_description:
-            base_score += 15
+            base_score += 7
+            
+        # Project description bonus 
+        project_desc = candidate.complex_project_description or candidate.best_project_description or ""
+        if len(project_desc) > 200:
+            base_score += 12
+        elif len(project_desc) > 100:
+            base_score += 8
+        elif len(project_desc) > 50:
+            base_score += 5
+            
+        # Time commitment bonus
+        if "20+" in str(candidate.time_commitment) or "15" in str(candidate.time_commitment):
+            base_score += 5
         
-        # Cap at max score
-        final_score = min(base_score, self.rubric.total_points)
+        # Team experience bonus for developers
+        if candidate.role == Role.DEVELOPER and candidate.team_git_experience:
+            if "yes" in candidate.team_git_experience.lower():
+                base_score += 8
+        
+        # Cap at reasonable range
+        final_score = min(max(base_score, 25), 85)
         
         # Distribute score across categories
         category_scores = {}

@@ -151,6 +151,46 @@ def extract_github_username(url: str) -> Optional[str]:
     return None
 
 
+def normalize_github_url(input_url: str) -> Optional[str]:
+    """Convert GitHub username or partial URL to full GitHub URL."""
+    if not input_url or not input_url.strip():
+        return None
+    
+    input_url = input_url.strip()
+    
+    # If it's already a full GitHub URL, return as-is
+    if input_url.startswith('https://github.com/') or input_url.startswith('http://github.com/'):
+        return input_url
+    
+    # If it's github.com/username, add https
+    if input_url.startswith('github.com/'):
+        return f"https://{input_url}"
+    
+    # If it's just a username (no spaces, no special chars except allowed ones)
+    if re.match(r'^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$', input_url):
+        return f"https://github.com/{input_url}"
+    
+    return None
+
+
+def normalize_linkedin_url(input_url: str) -> Optional[str]:
+    """Convert LinkedIn username or partial URL to full LinkedIn URL."""
+    if not input_url or not input_url.strip():
+        return None
+    
+    input_url = input_url.strip()
+    
+    # If it's already a full LinkedIn URL, return as-is
+    if 'linkedin.com' in input_url.lower():
+        return input_url
+    
+    # If it's just a username (no spaces, no special chars except allowed ones)
+    if re.match(r'^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$', input_url):
+        return f"https://www.linkedin.com/in/{input_url}"
+    
+    return None
+
+
 def clean_text(text: str) -> str:
     """Clean and normalize text input."""
     if not text:

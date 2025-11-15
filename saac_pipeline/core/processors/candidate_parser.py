@@ -5,7 +5,7 @@ from typing import List
 import logging
 
 from saac_pipeline.models import CandidateData
-from saac_pipeline.utils import setup_logging, parse_skill_rating, normalize_column_names
+from saac_pipeline.utils import setup_logging, parse_skill_rating, normalize_column_names, normalize_github_url, normalize_linkedin_url
 
 
 class CandidateParser:
@@ -37,6 +37,10 @@ class CandidateParser:
                 if candidate_dict.get('roll_number') and candidate_dict.get('full_name'):
                     try:
                         candidate = CandidateData(**candidate_dict)
+                        
+                        # Normalize URLs after candidate creation
+                        candidate = self._normalize_candidate_urls(candidate)
+                        
                         candidates.append(candidate)
                     except Exception as model_error:
                         self.logger.error(f"Error creating CandidateData at row {idx}: {model_error}")
@@ -121,3 +125,25 @@ class CandidateParser:
                         break
         
         return result
+    
+    def _normalize_candidate_urls(self, candidate: CandidateData) -> CandidateData:
+        """Normalize GitHub and LinkedIn URLs for candidates."""
+        # Create a new candidate dict with normalized URLs
+        candidate_dict = candidate.dict()
+        
+        # Normalize GitHub URL
+        if candidate.github_url:
+            normalized_github = normalize_github_url(candidate.github_url)
+            if normalized_github:
+                candidate_dict['github_url'] = normalized_github
+                self.logger.debug(f"Normalized GitHub URL: {candidate.github_url} -> {normalized_github}")
+        
+        # Normalize LinkedIn URL
+        if candidate.linkedin_url:
+            normalized_linkedin = normalize_linkedin_url(candidate.linkedin_url)
+            if normalized_linkedin:
+                candidate_dict['linkedin_url'] = normalized_linkedin
+                self.logger.debug(f"Normalized LinkedIn URL: {candidate.linkedin_url} -> {normalized_linkedin}")
+        
+        # Create new candidate with normalized URLs
+        return CandidateData(**candidate_dict)

@@ -6,7 +6,7 @@ import aiohttp
 
 from saac_pipeline.models import Role, AnalysisResult, GitHubRepoInfo
 from saac_pipeline.config import config
-from saac_pipeline.utils import setup_logging, extract_github_username
+from saac_pipeline.utils import setup_logging, extract_github_username, normalize_github_url
 from .gemini_client import GeminiClient
 
 
@@ -74,14 +74,19 @@ class GitHubAnalyzer:
     
     async def analyze_github_profile(self, github_url: str, role: Role) -> AnalysisResult:
         """Analyze GitHub profile for relevant projects and activity."""
+        # First try to normalize the URL in case it's just a username
+        normalized_url = normalize_github_url(github_url)
+        if normalized_url:
+            github_url = normalized_url
+        
         username = extract_github_username(github_url)
         
         if not username:
             return AnalysisResult(
                 aspect="github_analysis",
-                summary="Invalid GitHub URL provided",
+                summary="Invalid GitHub URL or username provided",
                 weaknesses=["Invalid or missing GitHub profile"],
-                evidence={"url": github_url}
+                evidence={"original_input": github_url, "normalized_url": normalized_url}
             )
         
         github_data = await self.fetch_github_data(username)

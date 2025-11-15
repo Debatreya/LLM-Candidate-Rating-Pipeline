@@ -23,14 +23,18 @@ class ProjectAnalyzer:
                 evidence={"description_length": len(project_description)}
             )
         
-        prompt = f"""Analyze this candidate's project description for a {role.value.lower()} position. Evaluate:
+        prompt = f"""Analyze this candidate's project description for a {role.value.lower()} position. 
 
+**IMPORTANT:** Give credit for detailed, well-articulated project descriptions. A long, detailed description should score higher than a brief one, even if the technical complexity is similar.
+
+Evaluate:
 1. **Technical Complexity:** How difficult does the tech stack and implementation sound?
 2. **Candidate's Role:** Did they lead, work solo, or just contribute? What was their specific involvement?
 3. **Problem Solving:** Did they clearly articulate a challenge and their solution approach?
 4. **Impact & Scale:** What was the scope and impact of the project?
+5. **Detail Quality:** How thorough and well-explained is their description?
 
-Project Description:
+Project Description ({len(project_description)} characters):
 {project_description}
 
 Provide analysis in this format:
