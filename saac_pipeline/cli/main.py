@@ -13,7 +13,7 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.panel import Panel
 from rich import print as rprint
 
-from saac_pipeline.orchestrator import PipelineOrchestrator
+from saac_pipeline.core.orchestrator import PipelineOrchestrator
 from saac_pipeline.models import Role
 from saac_pipeline.config import config
 from saac_pipeline.utils import setup_logging

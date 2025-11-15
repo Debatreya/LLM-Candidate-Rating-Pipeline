@@ -9,13 +9,12 @@ from typing import Dict, List, Optional, Any
 from saac_pipeline.models import CandidateData, Role, ProcessingRecord, ProcessingStatus, ScoringRubric, RubricCategory
 from saac_pipeline.config import config
 from saac_pipeline.utils import setup_logging
-from saac_pipeline.processors import DataProcessor
-from saac_pipeline.processors.resume_processor import ResumeProcessor
-from saac_pipeline.ai import (
+from saac_pipeline.core.processors import DataProcessor, ResumeProcessor
+from saac_pipeline.services.gemini_client import (
     RubricGenerator, ResumeAnalyzer, GitHubAnalyzer, 
     ProjectAnalyzer, CollaborationAnalyzer
 )
-from saac_pipeline.ai.synthesis import ReportManager
+from saac_pipeline.services.report_synthesis import ReportManager
 
 
 class PipelineOrchestrator:
@@ -79,9 +78,8 @@ class PipelineOrchestrator:
             
             if dry_run:
                 self.logger.info(f"DRY RUN: Would process {len(unprocessed_candidates)} candidates")
-                for candidate in unprocessed_candidates:
-                    role_str = candidate.role.value if hasattr(candidate.role, 'value') else str(candidate.role)
-                    self.logger.info(f"  - {candidate.full_name} ({candidate.roll_number}) - {role_str}")
+                for candidate in unprocessed_candidates:                role_str = candidate.role.value
+                self.logger.info(f"  - {candidate.full_name} ({candidate.roll_number}) - {role_str}")
                 return {
                     "processed": 0, 
                     "failed": 0, 
@@ -102,7 +100,7 @@ class PipelineOrchestrator:
                 if not role_candidates:
                     continue
                 
-                self.logger.info(f"Processing {len(role_candidates)} {role.value if hasattr(role, 'value') else str(role)} candidates")
+                self.logger.info(f"Processing {len(role_candidates)} {role.value} candidates")
                 role_results = await self._process_candidates_batch(role_candidates, self.rubrics[role])
                 
                 results["processed"] += role_results["processed"]
@@ -122,7 +120,7 @@ class PipelineOrchestrator:
         
         for role in required_roles:
             if role not in self.rubrics:
-                role_str = role.value if hasattr(role, 'value') else str(role)
+                role_str = role.value
                 self.logger.info(f"Generating rubric for {role_str}")
                 
                 # Get form headers (simplified - would need actual headers from CSV)

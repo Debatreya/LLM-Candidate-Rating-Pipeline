@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Dict, List, Optional, Union, Any
 from dataclasses import dataclass, field
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class Role(str, Enum):
@@ -95,11 +95,12 @@ class CandidateData(BaseModel):
     best_project_description: Optional[str] = Field(None, alias="Describe your best UI/UX project: (Max 200 words)")
     design_platforms: Optional[str] = Field(None, alias="Have you designed for any of these?")
     
-    class Config:
-        populate_by_name = True
-        use_enum_values = True
+    model_config = {
+        "populate_by_name": True
+    }
     
-    @validator('role', pre=True)
+    @field_validator('role', mode='before')
+    @classmethod
     def validate_role(cls, v):
         if isinstance(v, str):
             if 'developer' in v.lower():
@@ -197,8 +198,9 @@ class CandidateReport(BaseModel):
     processed_at: datetime
     processing_duration: Optional[float] = None
     
-    class Config:
-        use_enum_values = True
+    model_config = {
+        "use_enum_values": False
+    }
     
     def to_report_text(self) -> str:
         """Generate a formatted text report."""
@@ -278,8 +280,9 @@ class ProcessingRecord(BaseModel):
     processed_at: datetime
     error_message: Optional[str] = None
     
-    class Config:
-        use_enum_values = True
+    model_config = {
+        "use_enum_values": False
+    }
 
 
 @dataclass

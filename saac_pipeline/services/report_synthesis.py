@@ -11,7 +11,7 @@ from saac_pipeline.models import (
 )
 from saac_pipeline.config import config
 from saac_pipeline.utils import setup_logging
-from saac_pipeline.ai import GeminiClient
+from saac_pipeline.services.gemini_client import GeminiClient
 
 
 class ReportSynthesizer:
@@ -94,7 +94,7 @@ class ReportSynthesizer:
 **CANDIDATE'S RAW DATA:**
 - Name: {candidate.full_name}
 - Roll Number: {candidate.roll_number}
-- Role: {candidate.role.value if hasattr(candidate.role, 'value') else str(candidate.role)}
+- Role: {candidate.role.value}
 - Motivation: {candidate.motivation}
 - Time Commitment: {candidate.time_commitment}
 - Email: {candidate.email}
@@ -248,7 +248,7 @@ Be thorough, fair, and evidence-based. Each score should be justified by specifi
             "recommendation": "Manual Review Required",
             "red_flags": ["Automated analysis incomplete - requires manual review"],
             "interview_questions": [
-                f"Can you elaborate on your experience with {(candidate.role.value if hasattr(candidate.role, 'value') else str(candidate.role)).lower()} technologies?",
+                f"Can you elaborate on your experience with {candidate.role.value.lower()} technologies?",
                 "Tell us more about your most challenging project and your specific role in it.",
                 "How do you see yourself contributing to SAAC's mission and goals?"
             ]
@@ -278,7 +278,7 @@ class ReportManager:
             )
             
             # Save report to file
-            report_path = config.paths.get_report_path(candidate.roll_number, candidate.role.value if hasattr(candidate.role, 'value') else str(candidate.role))
+            report_path = config.paths.get_report_path(candidate.roll_number, candidate.role.value)
             
             with open(report_path, 'w', encoding='utf-8') as f:
                 f.write(report.to_report_text())
