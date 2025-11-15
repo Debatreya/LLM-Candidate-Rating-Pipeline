@@ -87,19 +87,63 @@ class CandidateParser:
     def _map_developer_fields(self, row: pd.Series) -> dict:
         """Map developer-specific fields."""
         dev_mappings = {
+            # Profile URLs
             'github_url': ['GitHub Profile URL', 'github'],
+            'portfolio_url': ['Portfolio/Personal Website', 'portfolio'],
+            'linkedin_url': ['LinkedIn Profile', 'LinkedIn Profile.1'],
+            
+            # Technical Skills (1-5 ratings)
             'nextjs_rating': ['Next.js / React.js proficiency (1=Beginner, 5=Expert)'],
             'typescript_rating': ['TypeScript proficiency (1=Beginner, 5=Expert)'],
-            'complex_project_description': ['Describe your most complex development project'],
+            'tailwind_rating': ['TailwindCSS proficiency (1=Beginner, 5=Expert)'],
+            'git_rating': ['Git & GitHub proficiency (1=Beginner, 5=Expert)'],
+            'api_rating': ['RESTful APIs / Server Actions proficiency (1=Beginner, 5=Expert)'],
+            'database_rating': ['Database (SQL/PostgreSQL/ORMs) proficiency (1=Beginner, 5=Expert)'],
+            'auth_rating': ['Authentication Systems (OAuth, JWT, NextAuth) proficiency (1=Beginner, 5=Expert)'],
+            
+            # Additional Technical Info
+            'additional_skills': ['Additional Technical Skills'],
+            'opensource_contributor': ['Have you contributed to open-source projects?'],
+            'opensource_repos': ['If Yes, provide repository links'],
+            'team_git_experience': ['Have you worked in a team using Git before?'],
+            'git_workflow_description': ['If Yes, briefly describe the workflow your team used (Max 50 words)'],
+            
+            # Git Concept Ratings
+            'rebasing_rating': ['How well Are you familiar with these Git concepts? (1=Not familiar, 5=Expert) [Rebasing]'],
+            'squashing_rating': ['How well Are you familiar with these Git concepts? (1=Not familiar, 5=Expert) [Squashing Commits]'],
+            'merge_conflicts_rating': ['How well Are you familiar with these Git concepts? (1=Not familiar, 5=Expert) [Handling Merge Conflicts]'],
+            'git_flow_rating': ['How well Are you familiar with these Git concepts? (1=Not familiar, 5=Expert) [Git Flow / Feature Branching]'],
+            
+            # Project Description
+            'complex_project_description': ['Describe your most complex development project: (Max 200 words) - Tech stack used - Your specific role - Challenges faced and how you solved them - Link to GitHub repo (if available) - Live demo link (if available)'],
+            'project_technologies': ['Have you worked with any of these in your projects?'],
         }
         return self._extract_fields(row, dev_mappings, handle_ratings=True)
     
     def _map_designer_fields(self, row: pd.Series) -> dict:
         """Map designer-specific fields."""
         designer_mappings = {
+            # Portfolio URLs
             'designer_portfolio_url': ['Portfolio Link'],
+            'figma_profile': ['Figma Profile'],
+            'linkedin_url': ['LinkedIn Profile', 'LinkedIn Profile.1'],
+            
+            # Design Skills (1-5 ratings)
             'figma_rating': ['Figma proficiency (1=Beginner, 5=Expert)'],
-            'best_project_description': ['Describe your best UI/UX project'],
+            'ui_design_rating': ['UI Design proficiency (1=Beginner, 5=Expert)'],
+            'ux_research_rating': ['UX Design & User Research proficiency (1=Beginner, 5=Expert)'],
+            'prototyping_rating': ['Prototyping & Interactions proficiency (1=Beginner, 5=Expert)'],
+            'design_systems_rating': ['Design Systems proficiency (1=Beginner, 5=Expert)'],
+            'responsive_design_rating': ['Responsive Design proficiency (1=Beginner, 5=Expert)'],
+            
+            # Design Process & Experience
+            'design_approach': ['How do you approach a new design project? (Max 150 words)'],
+            'design_concepts_familiarity': ['Are you familiar with these concepts?'],
+            'worked_with_developers': ['Have you worked with developers before?'],
+            'design_handoff_process': ['If Yes, how did you hand off designs?'],
+            'web_tech_understanding': ['Do you understand basic web technologies?'],
+            'best_project_description': ['Describe your best UI/UX project: (Max 200 words)'],
+            'design_platforms': ['Have you designed for any of these?'],
         }
         return self._extract_fields(row, designer_mappings, handle_ratings=True)
     
@@ -128,22 +172,22 @@ class CandidateParser:
     
     def _normalize_candidate_urls(self, candidate: CandidateData) -> CandidateData:
         """Normalize GitHub and LinkedIn URLs for candidates."""
-        # Create a new candidate dict with normalized URLs
-        candidate_dict = candidate.dict()
+        # Create a new candidate dict with normalized URLs (Pydantic v2 syntax)
+        candidate_dict = candidate.model_dump()
         
         # Normalize GitHub URL
         if candidate.github_url:
             normalized_github = normalize_github_url(candidate.github_url)
             if normalized_github:
                 candidate_dict['github_url'] = normalized_github
-                self.logger.debug(f"Normalized GitHub URL: {candidate.github_url} -> {normalized_github}")
+                self.logger.info(f"Normalized GitHub URL: {candidate.github_url} -> {normalized_github}")
         
-        # Normalize LinkedIn URL
+        # Normalize LinkedIn URL  
         if candidate.linkedin_url:
             normalized_linkedin = normalize_linkedin_url(candidate.linkedin_url)
             if normalized_linkedin:
                 candidate_dict['linkedin_url'] = normalized_linkedin
-                self.logger.debug(f"Normalized LinkedIn URL: {candidate.linkedin_url} -> {normalized_linkedin}")
+                self.logger.info(f"Normalized LinkedIn URL: {candidate.linkedin_url} -> {normalized_linkedin}")
         
         # Create new candidate with normalized URLs
         return CandidateData(**candidate_dict)

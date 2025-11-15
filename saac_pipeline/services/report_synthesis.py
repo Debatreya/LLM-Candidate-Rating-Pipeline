@@ -122,10 +122,17 @@ class ReportSynthesizer:
 {"IMPORTANT: Since resume processing failed, treat self-reported technical skills as primary evidence. A candidate rating themselves 4/5 in TypeScript, Git, APIs, Database should score well in technical categories unless other evidence contradicts this." if not resume_processed else "Use self-reported skills to validate other evidence sources."}
 
 **INSTRUCTIONS:**
-1. Score each rubric category based on the evidence provided
-2. Provide specific justification for each score
-3. Generate executive summary, detailed analysis, red flags, and interview questions
-4. Make a final recommendation
+1. **CRITICAL**: Use the FULL 0-100 point range. Most qualified candidates should score 50-80 points.
+2. **Self-Rated Skills**: Give significant weight to self-reported technical ratings. A candidate with 4/5 ratings should score well in technical categories.
+3. **Form Data Priority**: When resume analysis is limited, prioritize detailed form responses, project descriptions, and self-ratings.
+4. **Balanced Approach**: Consider ALL available evidence - form responses, GitHub analysis, project descriptions, motivation quality.
+5. **Realistic Standards**: These are students, not senior developers. Adjust expectations accordingly.
+
+**SCORING GUIDANCE:**
+- Technical Skills: Self-ratings of 3-4/5 should get 60-80% of category points
+- Project Portfolio: Detailed project descriptions (>100 words) should get substantial credit even without GitHub
+- Motivation: Well-articulated responses (>100 words) showing clear understanding should score 70-90%
+- Collaboration: Mix of Git knowledge ratings and team experience descriptions
 
 **REQUIRED OUTPUT FORMAT (JSON):**
 {{
