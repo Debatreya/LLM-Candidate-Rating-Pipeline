@@ -44,23 +44,72 @@ async def download_file(
     session: aiohttp.ClientSession,
     url: str,
     destination: Path,
-    timeout: int = 30
+    timeout: int = 60  # Increased timeout for larger files
 ) -> bool:
-    """Download a file from URL to destination."""
+    """
+    Download a file from a URL to a destination, with special handling for Google Drive links.
+    """
+    logger = logging.getLogger("saac_pipeline")
+    download_url = url
+
+    # Check if the URL is a Google Drive link and transform it
+    if "drive.google.com" in url:
+        file_id = extract_drive_file_id(url)
+        if file_id:
+            download_url = get_direct_drive_url(file_id)
+            logger.info(f"Google Drive link detected. Using direct download URL: {download_url}")
+        else:
+            logger.warning(f"Could not extract Google Drive file ID from {url}. Proceeding with original URL.")
+
     try:
-        async with session.get(url, timeout=timeout) as response:
+        # First attempt to download the file
+        async with session.get(download_url, timeout=timeout, allow_redirects=True) as response:
             if response.status == 200:
-                content = await response.read()
+                # Check if we got an HTML page (like a confirmation page) instead of a file
+                if 'text/html' in response.headers.get('Content-Type', ''):
+                    content = await response.text()
+                    # Look for the confirmation link on the virus scan page
+                    confirm_match = re.search(r'href="(/uc\?export=download&amp;confirm=([a-zA-Z0-9_-]+))"', content)
+                    if confirm_match:
+                        confirm_path = confirm_match.group(1).replace("&amp;", "&")
+                        # The base URL for the confirmation link is the same as the initial request's host
+                        base_url = f"{response.url.scheme}://{response.url.host}"
+                        confirm_url = f"{base_url}{confirm_path}"
+                        
+                        logger.info(f"Google Drive requires confirmation. Following redirect to: {confirm_url}")
+
+                        # Make the second request to the confirmation URL
+                        async with session.get(confirm_url, timeout=timeout, allow_redirects=True) as final_response:
+                            if final_response.status == 200:
+                                file_content = await final_response.read()
+                                with open(destination, 'wb') as f:
+                                    f.write(file_content)
+                                logger.info(f"Successfully downloaded file from {url} to {destination}")
+                                return True
+                            else:
+                                logger.error(f"Failed to download after confirmation from {confirm_url}. Status: {final_response.status}")
+                                return False
+                    else:
+                        logger.warning(f"Downloaded an HTML file from {url}, but could not find a confirmation link.")
+                        # Save the HTML for debugging
+                        with open(destination.with_suffix('.html'), 'w') as f:
+                            f.write(content)
+                        return False
+
+                # If not HTML, assume it's the file content and write it
+                file_content = await response.read()
                 with open(destination, 'wb') as f:
-                    f.write(content)
+                    f.write(file_content)
+                logger.info(f"Successfully downloaded file from {url} to {destination}")
                 return True
             else:
-                logger = logging.getLogger("saac_pipeline")
-                logger.warning(f"Failed to download {url}: Status {response.status}")
+                logger.error(f"Failed to download {download_url}. Status: {response.status}")
                 return False
+    except asyncio.TimeoutError:
+        logger.error(f"Timeout error when trying to download {download_url}")
+        return False
     except Exception as e:
-        logger = logging.getLogger("saac_pipeline")
-        logger.error(f"Error downloading {url}: {e}")
+        logger.error(f"An unexpected error occurred while downloading {download_url}: {e}")
         return False
 
 

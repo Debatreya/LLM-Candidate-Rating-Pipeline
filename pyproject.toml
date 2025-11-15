@@ -38,6 +38,8 @@ dependencies = [
     "PyPDF2>=3.0.0",
     "aiohttp>=3.8.0",
     "python-docx>=0.8.11",
+    "pypdfium2",
+    "google-auth>=2.41.1",
 ]
 
 [project.optional-dependencies]

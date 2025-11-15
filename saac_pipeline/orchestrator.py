@@ -80,7 +80,8 @@ class PipelineOrchestrator:
             if dry_run:
                 self.logger.info(f"DRY RUN: Would process {len(unprocessed_candidates)} candidates")
                 for candidate in unprocessed_candidates:
-                    self.logger.info(f"  - {candidate.full_name} ({candidate.roll_number}) - {candidate.role.value}")
+                    role_str = candidate.role.value if hasattr(candidate.role, 'value') else str(candidate.role)
+                    self.logger.info(f"  - {candidate.full_name} ({candidate.roll_number}) - {role_str}")
                 return {
                     "processed": 0, 
                     "failed": 0, 
@@ -101,7 +102,7 @@ class PipelineOrchestrator:
                 if not role_candidates:
                     continue
                 
-                self.logger.info(f"Processing {len(role_candidates)} {role.value} candidates")
+                self.logger.info(f"Processing {len(role_candidates)} {role.value if hasattr(role, 'value') else str(role)} candidates")
                 role_results = await self._process_candidates_batch(role_candidates, self.rubrics[role])
                 
                 results["processed"] += role_results["processed"]
@@ -121,7 +122,8 @@ class PipelineOrchestrator:
         
         for role in required_roles:
             if role not in self.rubrics:
-                self.logger.info(f"Generating rubric for {role.value}")
+                role_str = role.value if hasattr(role, 'value') else str(role)
+                self.logger.info(f"Generating rubric for {role_str}")
                 
                 # Get form headers (simplified - would need actual headers from CSV)
                 form_headers = self._get_form_headers_for_role(role)
@@ -130,13 +132,13 @@ class PipelineOrchestrator:
                     rubric = await self.rubric_generator.generate_rubric(role, form_headers)
                     if rubric:
                         self.rubrics[role] = rubric
-                        self.logger.info(f"Generated rubric for {role.value} with {len(rubric.categories)} categories")
+                        self.logger.info(f"Generated rubric for {role_str} with {len(rubric.categories)} categories")
                     else:
-                        self.logger.warning(f"Failed to generate rubric for {role.value}, using fallback")
+                        self.logger.warning(f"Failed to generate rubric for {role_str}, using fallback")
                         self.rubrics[role] = self._create_fallback_rubric(role)
                         
                 except Exception as e:
-                    self.logger.error(f"Error generating rubric for {role.value}: {e}")
+                    self.logger.error(f"Error generating rubric for {role_str}: {e}")
                     self.rubrics[role] = self._create_fallback_rubric(role)
     
     def _get_form_headers_for_role(self, role: Role) -> List[str]:

@@ -29,7 +29,7 @@ class DataProcessor:
                 for _, row in df.iterrows():
                     record = ProcessingRecord(
                         timestamp=row['timestamp'],
-                        roll_number=row['roll_number'],
+                        roll_number=str(row['roll_number']),
                         full_name=row['full_name'],
                         final_score=row.get('final_score', 0),
                         status=ProcessingStatus(row.get('status', 'completed')),
@@ -122,7 +122,7 @@ class DataProcessor:
                 # Create a dictionary with all possible field mappings
                 candidate_dict = {}
                 
-                # Map common fields
+                # Map common fields - key is the target field name for the model
                 field_mappings = {
                     'timestamp': ['timestamp', 'Timestamp'],
                     'email': ['email', 'Email Address', 'email_address'],
@@ -131,18 +131,36 @@ class DataProcessor:
                     'branch_code': ['branch_code', 'Branch code', 'branch'],
                     'year_of_study': ['year_of_study', 'Year of Study', 'year'],
                     'phone_number': ['phone_number', 'Phone Number', 'phone'],
-                    'role': ['Are you applying for?', 'role', 'position'],
-                    'motivation': ['Why do you want to join SAAC? (Max 150 words)', 'motivation'],
-                    'time_commitment': ['How many hours per week can you commit to this project?', 'hours_per_week'],
-                    'resume_link': ['Upload your Resume (File Type: PDF)', 'resume'],
+                    # After normalization, these fields get renamed
+                    'Are you applying for?': ['Are you applying for?', 'role', 'position'],
+                    'Why do you want to join SAAC? (Max 150 words)': ['Why do you want to join SAAC? (Max 150 words)', 'motivation'],
+                    'How many hours per week can you commit to this project?': ['How many hours per week can you commit to this project?', 'time_commitment', 'hours_per_week'],
+                    'Upload your Resume (File Type: PDF)': ['Upload your Resume (File Type: PDF)', 'resume_link', 'resume'],
                 }
                 
                 # Map all possible column names
-                for field, possible_names in field_mappings.items():
-                    for name in possible_names:
-                        if name in row.index and pd.notna(row[name]) and str(row[name]).strip():
-                            candidate_dict[field] = str(row[name]).strip()
-                            break
+                for target_field, possible_names in field_mappings.items():
+                    found = False
+                    for column_name in possible_names:
+                        if column_name in row.index:
+                            value = row[column_name]
+                            # Ensure we get scalar value if it's a Series
+                            if hasattr(value, 'iloc'):
+                                value = value.iloc[0] if len(value) > 0 else None
+                            elif isinstance(value, pd.Series):
+                                value = value.iloc[0] if len(value) > 0 else None
+                            
+                            # Check if value is valid
+                            if value is not None and pd.notna(value) and str(value).strip():
+                                candidate_dict[target_field] = str(value).strip()
+                                # Debug for time commitment specifically
+                                if 'hours' in column_name.lower():
+                                    self.logger.info(f"DEBUG: Found time commitment field {target_field} from column {column_name} with value {candidate_dict[target_field]}")
+                                found = True
+                                break
+                    if not found and 'hours' in str(target_field).lower():
+                        self.logger.info(f"DEBUG: Could not find time commitment field {target_field}, possible names: {possible_names}")
+                        self.logger.info(f"DEBUG: Available columns containing 'hour': {[col for col in row.index if 'hour' in col.lower()]}")
                 
                 # Map developer-specific fields
                 dev_mappings = {
@@ -171,13 +189,20 @@ class DataProcessor:
                 
                 for field, possible_names in dev_mappings.items():
                     for name in possible_names:
-                        if name in row.index and pd.notna(row[name]):
+                        if name in row.index:
                             value = row[name]
-                            if 'rating' in field and value:
-                                candidate_dict[field] = parse_skill_rating(value)
-                            elif value and str(value).strip():
-                                candidate_dict[field] = str(value).strip()
-                            break
+                            # Ensure we get scalar value if it's a Series
+                            if hasattr(value, 'iloc'):
+                                value = value.iloc[0] if len(value) > 0 else None
+                            elif isinstance(value, pd.Series):
+                                value = value.iloc[0] if len(value) > 0 else None
+                            
+                            if value is not None and pd.notna(value):
+                                if 'rating' in field and value:
+                                    candidate_dict[field] = parse_skill_rating(value)
+                                elif str(value).strip():
+                                    candidate_dict[field] = str(value).strip()
+                                break
                 
                 # Map designer-specific fields
                 designer_mappings = {
@@ -200,21 +225,35 @@ class DataProcessor:
                 
                 for field, possible_names in designer_mappings.items():
                     for name in possible_names:
-                        if name in row.index and pd.notna(row[name]):
+                        if name in row.index:
                             value = row[name]
-                            if 'rating' in field and value:
-                                candidate_dict[field] = parse_skill_rating(value)
-                            elif value and str(value).strip():
-                                candidate_dict[field] = str(value).strip()
-                            break
+                            # Ensure we get scalar value if it's a Series
+                            if hasattr(value, 'iloc'):
+                                value = value.iloc[0] if len(value) > 0 else None
+                            elif isinstance(value, pd.Series):
+                                value = value.iloc[0] if len(value) > 0 else None
+                            
+                            if value is not None and pd.notna(value):
+                                if 'rating' in field and value:
+                                    candidate_dict[field] = parse_skill_rating(value)
+                                elif str(value).strip():
+                                    candidate_dict[field] = str(value).strip()
+                                break
                 
                 # Create CandidateData object
                 if candidate_dict.get('roll_number') and candidate_dict.get('full_name'):
-                    candidate = CandidateData(**candidate_dict)
-                    candidates.append(candidate)
+                    try:
+                        candidate = CandidateData(**candidate_dict)
+                        candidates.append(candidate)
+                    except Exception as model_error:
+                        self.logger.error(f"Error creating CandidateData at row {idx}: {model_error}")
+                        self.logger.error(f"Candidate dict keys: {list(candidate_dict.keys())}")
+                        continue
                     
             except Exception as e:
                 self.logger.error(f"Error parsing candidate at row {idx}: {e}")
+                import traceback
+                self.logger.error(f"Traceback: {traceback.format_exc()}")
                 continue
         
         self.logger.info(f"Parsed {len(candidates)} valid candidates")
@@ -242,13 +281,12 @@ class DataProcessor:
         
         # Update CSV file
         records_list = []
-        for r in self.processed_records.values():
-            records_list.append({
+        for r in self.processed_records.values():                records_list.append({
                 'timestamp': r.timestamp,
-                'roll_number': r.roll_number,
+                'roll_number': str(r.roll_number),
                 'full_name': r.full_name,
                 'final_score': r.final_score,
-                'status': r.status.value,
+                'status': r.status.value if hasattr(r.status, 'value') else str(r.status),
                 'processed_at': r.processed_at.isoformat(),
                 'error_message': r.error_message
             })

@@ -1,0 +1,25 @@
+╭───────────────────────────────────────╮
+│ 🚀 SAAC AI-Powered Induction Pipeline │
+╰───────────────────────────────────────╯
+╭─────────────────── Traceback (most recent call last) ───────────────────╮
+│ /home/uncanny/Desktop/Cutie/SAAC Induction/saac_pipeline/main.py:95 in  │
+│ run                                                                     │
+│                                                                         │
+│    92 │   console.print(Panel.fit("🚀 SAAC AI-Powered Induction Pipelin │
+│    93 │                                                                 │
+│    94 │   # Validate configuration                                      │
+│ ❱  95 │   validation = config.validate_configuration()                  │
+│    96 │   if not validation["valid"]:                                   │
+│    97 │   │   console.print("[red]Configuration Issues:[/red]")         │
+│    98 │   │   for issue in validation["issues"]:                        │
+│                                                                         │
+│ ╭──────── locals ────────╮                                              │
+│ │    config_file = None  │                                              │
+│ │        dry_run = False │                                              │
+│ │ max_candidates = None  │                                              │
+│ │    role_filter = None  │                                              │
+│ │          roles = None  │                                              │
+│ │        verbose = False │                                              │
+│ ╰────────────────────────╯                                              │
+╰─────────────────────────────────────────────────────────────────────────╯
+AttributeError: 'Config' object has no attribute 'validate_configuration'

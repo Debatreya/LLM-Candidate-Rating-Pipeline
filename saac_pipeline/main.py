@@ -92,10 +92,10 @@ def run(
     console.print(Panel.fit("🚀 SAAC AI-Powered Induction Pipeline", style="bold blue"))
     
     # Validate configuration
-    validation = config.validate_configuration()
-    if not validation["valid"]:
+    issues = config.validate()
+    if issues:
         console.print("[red]Configuration Issues:[/red]")
-        for issue in validation["issues"]:
+        for issue in issues:
             console.print(f"  • {issue}")
         console.print("\n[yellow]Please check your .env file and ensure all required API keys are set.[/yellow]")
         raise typer.Exit(1)
@@ -105,11 +105,11 @@ def run(
     settings_table.add_column("Setting", style="cyan")
     settings_table.add_column("Value", style="green")
     
-    settings_table.add_row("CSV URL", validation["settings"]["csv_url"][:50] + "...")
-    settings_table.add_row("Max Concurrent", str(validation["settings"]["max_concurrent"]))
-    settings_table.add_row("Log Level", validation["settings"]["log_level"])
+    settings_table.add_row("CSV URL", (config.settings.csv_url[:50] + "...") if config.settings.csv_url else "Not configured")
+    settings_table.add_row("Max Concurrent", str(config.settings.max_concurrent_requests))
+    settings_table.add_row("Log Level", config.settings.log_level)
     if role_filter:
-        settings_table.add_row("Role Filter", ", ".join([r.value for r in role_filter]))
+        settings_table.add_row("Role Filter", ", ".join([r.value if hasattr(r, 'value') else str(r) for r in role_filter]))
     if max_candidates:
         settings_table.add_row("Max Candidates", str(max_candidates))
     if dry_run:

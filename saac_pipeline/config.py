@@ -1,167 +1,115 @@
-"""Configuration management for SAAC pipeline."""
+"""Configuration management for the SAAC pipeline."""
 
-import json
 import os
+import json
 from pathlib import Path
-from typing import Dict, Any, Optional
-
+from typing import Optional, List
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
-import os
 
+# Load environment variables from .env file
+load_dotenv()
 
-class Settings(BaseModel):
-    """Application settings with environment variable support."""
-    
-    # API Configuration
+class PipelineSettings(BaseModel):
+    """Defines all settings for the pipeline, loaded from environment variables."""
     gemini_api_key: str
     google_drive_api_key: Optional[str] = None
     google_service_account_file: Optional[str] = None
     github_token: Optional[str] = None
     
-    # Data Source
-    csv_url: str
-    
-    # Pipeline Configuration
+    csv_url: Optional[str] = None
+
     max_concurrent_requests: int = 5
     request_delay_seconds: float = 1.0
-    resume_download_timeout: int = 30
-    
-    # Logging
+    resume_download_timeout: int = 60
+
     log_level: str = "INFO"
     log_file: str = "pipeline.log"
-    
-    @classmethod
-    def from_env(cls) -> 'Settings':
-        """Create settings from environment variables."""
-        return cls(
-            gemini_api_key=os.getenv("GEMINI_API_KEY", ""),
-            google_drive_api_key=os.getenv("GOOGLE_DRIVE_API_KEY"),
-            google_service_account_file=os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE"),
-            github_token=os.getenv("GITHUB_TOKEN"),
-            csv_url=os.getenv("CSV_URL", ""),
-            max_concurrent_requests=int(os.getenv("MAX_CONCURRENT_REQUESTS", "5")),
-            request_delay_seconds=float(os.getenv("REQUEST_DELAY_SECONDS", "1.0")),
-            resume_download_timeout=int(os.getenv("RESUME_DOWNLOAD_TIMEOUT", "30")),
-            log_level=os.getenv("LOG_LEVEL", "INFO"),
-            log_file=os.getenv("LOG_FILE", "pipeline.log")
-        )
 
+    model_config = {
+        'env_file': '.env',
+        'env_file_encoding': 'utf-8',
+        'extra': 'ignore'
+    }
 
-class ProjectPaths:
-    """Centralized path management for the project."""
-    
-    def __init__(self, base_path: Optional[Path] = None):
-        self.base = base_path or Path.cwd()
+class PathConfig:
+    """Manages all file system paths used by the pipeline."""
+    def __init__(self, base_dir: Path):
+        self.base: Path = base_dir
+        self.input: Path = self.base / "Input"
+        self.output: Path = self.base / "Output"
+        self.resumes: Path = self.base / "Resumes"
+        self.data_json: Path = self.base / "DATA.json"
         
-        # Input paths
-        self.input_dir = self.base / "Input"
-        self.data_json = self.base / "DATA.json"
+        # Aliases for compatibility
+        self.input_dir = self.input
+        self.output_dir = self.output
+        self.resumes_dir = self.resumes
         
-        # Output paths
-        self.output_dir = self.base / "Output"
-        self.developer_reports = self.output_dir / "Developer"
-        self.designer_reports = self.output_dir / "Designer"
-        self.screening_csv = self.output_dir / "AI_screening.csv"
+        self.developer_reports: Path = self.output / "Developer"
+        self.designer_reports: Path = self.output / "Designer"
+        self.summary_csv: Path = self.output / "AI_screening.csv"
+        self.screening_csv: Path = self.summary_csv  # Alias for compatibility
+
+        self.create_dirs()
+
+    def create_dirs(self):
+        """Create all necessary directories if they don't exist."""
+        for path in [self.input, self.output, self.resumes, self.developer_reports, self.designer_reports]:
+            path.mkdir(parents=True, exist_ok=True)
+
+    def get_resume_path(self, roll_number: str, extension: str) -> Path:
+        """Get the standardized path for a candidate's resume."""
+        return self.resumes / f"{roll_number}.{extension.lower()}"
         
-        # Resume storage
-        self.resumes_dir = self.base / "Resumes"
-        
-        # Ensure directories exist
-        self._create_directories()
-    
-    def _create_directories(self) -> None:
-        """Create necessary directories if they don't exist."""
-        dirs_to_create = [
-            self.input_dir,
-            self.output_dir,
-            self.developer_reports,
-            self.designer_reports,
-            self.resumes_dir
-        ]
-        
-        for directory in dirs_to_create:
-            directory.mkdir(parents=True, exist_ok=True)
-    
-    def get_resume_path(self, roll_number: str, extension: str = "pdf") -> Path:
-        """Get the path for a resume file."""
-        return self.resumes_dir / f"{roll_number}.{extension}"
-    
     def get_report_path(self, roll_number: str, role: str) -> Path:
-        """Get the path for a candidate report."""
+        """Get the standardized path for a candidate's report."""
         if role.lower() == "developer":
             return self.developer_reports / f"{roll_number}.txt"
         else:
             return self.designer_reports / f"{roll_number}.txt"
 
-
-class ConfigManager:
-    """Manages configuration data and settings."""
-    
-    def __init__(self, base_path: Optional[Path] = None):
-        # Load environment variables
-        load_dotenv()
+class Config:
+    """Main configuration object, combining settings and paths."""
+    def __init__(self):
+        self.paths = PathConfig(Path(__file__).parent.parent.resolve())
         
-        # Initialize settings and paths
-        self.settings = Settings.from_env()
-        self.paths = ProjectPaths(base_path)
-        
-        # Load data configuration
-        self._load_data_config()
-    
-    def _load_data_config(self) -> None:
-        """Load configuration from DATA.json."""
-        try:
+        # Load CSV_URL from DATA.json if it exists
+        csv_url_from_json = None
+        if self.paths.data_json.exists():
             with open(self.paths.data_json, 'r') as f:
-                content = f.read()
-                # Remove comments from JSON
-                lines = content.split('\n')
-                clean_lines = [line for line in lines if not line.strip().startswith('//')]
-                clean_content = '\n'.join(clean_lines)
-                
-                self.data_config = json.loads(clean_content)
-                
-                # Override CSV URL if present in DATA.json
-                if "formRespCSV" in self.data_config:
-                    self.settings.csv_url = self.data_config["formRespCSV"]
-                    
-        except FileNotFoundError:
-            raise FileNotFoundError(f"DATA.json not found at {self.paths.data_json}")
-        except json.JSONDecodeError as e:
-            raise ValueError(f"Invalid JSON in DATA.json: {e}")
-    
-    def get_csv_url(self) -> str:
-        """Get the CSV URL from configuration."""
-        return self.settings.csv_url
-    
-    def validate_configuration(self) -> Dict[str, Any]:
-        """Validate the configuration and return status."""
+                data = json.load(f)
+                csv_url_from_json = data.get("CSV_URL")
+
+        # Initialize settings, giving priority to environment variables, then DATA.json
+        settings_data = {
+            'gemini_api_key': os.getenv("GEMINI_API_KEY", ""),
+            'google_drive_api_key': os.getenv("GOOGLE_DRIVE_API_KEY"),
+            'google_service_account_file': os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE"),
+            'github_token': os.getenv("GITHUB_TOKEN"),
+            'csv_url': os.getenv("CSV_URL", csv_url_from_json),
+            'max_concurrent_requests': int(os.getenv("MAX_CONCURRENT_REQUESTS", "5")),
+            'request_delay_seconds': float(os.getenv("REQUEST_DELAY_SECONDS", "1.0")),
+            'resume_download_timeout': int(os.getenv("RESUME_DOWNLOAD_TIMEOUT", "60")),
+            'log_level': os.getenv("LOG_LEVEL", "INFO"),
+            'log_file': os.getenv("LOG_FILE", "pipeline.log")
+        }
+        self.settings = PipelineSettings(**settings_data)
+
+    def validate(self) -> List[str]:
+        """Validate that all required configurations are present."""
         issues = []
-        
-        # Check required API keys
         if not self.settings.gemini_api_key:
             issues.append("GEMINI_API_KEY is required")
-        
-        # Check Google Drive access
         if not self.settings.google_drive_api_key and not self.settings.google_service_account_file:
             issues.append("Either GOOGLE_DRIVE_API_KEY or GOOGLE_SERVICE_ACCOUNT_FILE is required")
+        if not self.settings.csv_url:
+            issues.append("CSV_URL is not configured in .env or DATA.json")
+        return issues
         
-        # Check file paths
-        if self.settings.google_service_account_file:
-            service_file = Path(self.settings.google_service_account_file)
-            if not service_file.exists():
-                issues.append(f"Service account file not found: {service_file}")
-        
-        return {
-            "valid": len(issues) == 0,
-            "issues": issues,
-            "settings": {
-                "csv_url": self.settings.csv_url,
-                "max_concurrent": self.settings.max_concurrent_requests,
-                "log_level": self.settings.log_level
-            }
-        }
+    def get_csv_url(self) -> str:
+        """Get the CSV URL from settings."""
+        return self.settings.csv_url
 
-
-# Global configuration instance
-config = ConfigManager()
+# Singleton instance of the configuration
+config = Config()

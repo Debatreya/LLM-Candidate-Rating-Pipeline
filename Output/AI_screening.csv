@@ -1,1 +1,5 @@
 timestamp,roll_number,full_name,final_score,status,processed_at,error_message
+11/15/2025 12:33:54,123102042,Yashika Choudhary,0,failed,2025-11-15T15:36:06.608099,Failed to generate synthesis report
+11/15/2025 13:07:08,123103075,Soumil jain,0,failed,2025-11-15T15:36:06.612245,Failed to generate synthesis report
+11/15/2025 12:33:54,123102042,Yashika Choudhary,0,failed,2025-11-15T15:38:13.284110,Failed to generate synthesis report
+11/15/2025 13:07:08,123103075,Soumil jain,0,failed,2025-11-15T15:38:13.287930,Failed to generate synthesis report

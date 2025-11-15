@@ -21,56 +21,80 @@ class GeminiClient:
     def __init__(self):
         self.logger = setup_logging()
         self.api_key = config.settings.gemini_api_key
-        self.base_url = "https://generativelanguage.googleapis.com/v1beta/models"
+        # Use the v1beta endpoint which supports the latest models
+        self.base_url = "https://generativelanguage.googleapis.com/v1beta"
         
     async def generate_content(
         self,
         prompt: str,
-        model: str = "gemini-pro",
+        model: str = "gemini-1.5-flash-latest", # Default to a reliable and recent model
         temperature: float = 0.7,
-        max_tokens: int = 4000
+        max_tokens: int = 8000 # Increased token limit for more detailed reports
     ) -> Optional[str]:
-        """Generate content using Gemini API."""
-        url = f"{self.base_url}/{model}:generateContent"
+        """Generate content using Gemini API, with model fallback and retry logic."""
         
-        headers = {
-            "Content-Type": "application/json",
-        }
-        
-        data = {
-            "contents": [{
-                "parts": [{
-                    "text": prompt
-                }]
-            }],
-            "generationConfig": {
-                "temperature": temperature,
-                "maxOutputTokens": max_tokens,
-                "topP": 0.8,
-                "topK": 40
-            }
-        }
-        
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    url,
-                    headers=headers,
-                    params={"key": self.api_key},
-                    json=data
-                ) as response:
-                    if response.status == 200:
-                        result = await response.json()
-                        if "candidates" in result and result["candidates"]:
-                            content = result["candidates"][0]["content"]["parts"][0]["text"]
-                            return content.strip()
-                    else:
-                        error_text = await response.text()
-                        self.logger.error(f"Gemini API error {response.status}: {error_text}")
-                        return None
-        except Exception as e:
-            self.logger.error(f"Error calling Gemini API: {e}")
-            return None
+        # A focused list of models to try
+        models_to_try = [model, "gemini-pro"]
+
+        for model_to_try in models_to_try:
+            # Construct the URL for the generateContent method
+            url = f"{self.base_url}/models/{model_to_try}:generateContent"
+            
+            for attempt in range(3): # 3 retries per model
+                headers = {"Content-Type": "application/json"}
+                
+                data = {
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {
+                        "temperature": temperature,
+                        "maxOutputTokens": max_tokens,
+                        "topP": 0.8,
+                        "topK": 40
+                    }
+                }
+
+                try:
+                    async with aiohttp.ClientSession() as session:
+                        async with session.post(
+                            url,
+                            headers=headers,
+                            params={"key": self.api_key},
+                            json=data
+                        ) as response:
+                            if response.status == 200:
+                                result = await response.json()
+                                if "candidates" in result and result["candidates"]:
+                                    content = result["candidates"][0]["content"]["parts"][0]["text"]
+                                    self.logger.info(f"Successfully generated content with model: {model_to_try}")
+                                    return content.strip()
+                                self.logger.warning(f"Successful response from {model_to_try} but no content found.")
+                                break
+
+                            elif response.status == 429:  # Rate limited
+                                wait_time = (2 ** attempt) * 2
+                                self.logger.warning(
+                                    f"Rate limited on model {model_to_try} (attempt {attempt + 1}/3). "
+                                    f"Retrying in {wait_time}s."
+                                )
+                                await asyncio.sleep(wait_time)
+                                continue
+
+                            elif response.status == 404: # Model not found
+                                self.logger.warning(f"Model {model_to_try} not found (404). Trying next model.")
+                                break
+
+                            else: # Other client/server errors
+                                error_text = await response.text()
+                                self.logger.error(
+                                    f"Gemini API error with model {model_to_try} ({response.status}): {error_text}"
+                                )
+                                break
+                except Exception as e:
+                    self.logger.error(f"Exception calling Gemini API with model {model_to_try}: {e}")
+                    break
+            
+        self.logger.error("Failed to get a successful response from any Gemini model after all retries.")
+        return None
 
 
 class RubricGenerator:
@@ -96,11 +120,11 @@ class RubricGenerator:
         
         prompt = f"""Act as the hiring manager for the 'Student Academic Activities Council' (SAAC), a college club responsible for developing, designing, and managing the official college website.
 
-We are screening {role.value} applicants. Based on the form headers provided below, create a detailed marking scheme that totals **100 points**.
+We are screening {role.value if hasattr(role, 'value') else str(role)} applicants. Based on the form headers provided below, create a detailed marking scheme that totals **100 points**.
 
 The scoring should be broken down into 4-5 key categories (e.g., 'Core Technical Skills', 'Project Portfolio & Proof of Work', 'Collaboration & Teamwork', 'Culture Fit & Motivation').
 
-Form Headers for {role.value}:
+Form Headers for {role.value if hasattr(role, 'value') else str(role)}:
 {chr(10).join(f'- {header}' for header in relevant_headers)}
 
 The output **must** be a valid JSON object that defines the categories, their point-weighting, and what to look for in each category to assign a low, medium, or high score.
@@ -108,7 +132,7 @@ The output **must** be a valid JSON object that defines the categories, their po
 Required JSON format:
 {{
   "total_points": 100,
-  "role": "{role.value}",
+  "role": "{role.value if hasattr(role, 'value') else str(role)}",
   "categories": {{
     "category_key": {{
       "name": "Category Display Name",
@@ -148,10 +172,10 @@ Ensure the categories sum to exactly 100 points and provide comprehensive scorin
                     )
                     
                     if rubric.validate_total_points():
-                        self.logger.info(f"Generated rubric for {role.value} with {len(categories)} categories")
+                        self.logger.info(f"Generated rubric for {role.value if hasattr(role, 'value') else str(role)} with {len(categories)} categories")
                         return rubric
                     else:
-                        self.logger.error(f"Rubric points don't sum to 100 for {role.value}")
+                        self.logger.error(f"Rubric points don't sum to 100 for {role.value if hasattr(role, 'value') else str(role)}")
                         return None
                         
             except json.JSONDecodeError as e:
@@ -177,7 +201,7 @@ class ResumeAnalyzer:
         else:
             focus_areas = "Figma, Sketch, Adobe XD, UI design, UX research, prototyping, design systems, internships, major projects"
         
-        prompt = f"""Analyze this {role.value.lower()}'s resume text. Extract and summarize:
+        prompt = f"""Analyze this {(role.value if hasattr(role, 'value') else str(role)).lower()}'s resume text. Extract and summarize:
 
 1. Technologies matching our stack: {focus_areas}
 2. Other relevant skills for web development/design
@@ -320,7 +344,7 @@ class GitHubAnalyzer:
         else:
             focus_keywords = "design, UI, UX, frontend, web design, user interface"
         
-        prompt = f"""Analyze this {role.value.lower()}'s GitHub profile data. Assess:
+        prompt = f"""Analyze this {(role.value if hasattr(role, 'value') else str(role)).lower()}'s GitHub profile data. Assess:
 
 1. **Activity:** Is the profile active with recent commits?
 2. **Relevance:** Are the projects relevant to {focus_keywords}?
@@ -339,7 +363,7 @@ Top Repositories:
 
 Provide analysis in this format:
 ACTIVITY_LEVEL: Assessment of recent activity and engagement
-RELEVANT_PROJECTS: List projects that are relevant to {role.value.lower()} role
+RELEVANT_PROJECTS: List projects that are relevant to {(role.value if hasattr(role, 'value') else str(role)).lower()} role
 PROJECT_QUALITY: Assessment of project quality, documentation, and originality
 DEMONSTRATED_SKILLS: Technical skills evident from the repositories
 STRENGTHS: Key positive aspects
@@ -388,7 +412,7 @@ class ProjectAnalyzer:
                 evidence={"description_length": len(project_description)}
             )
         
-        prompt = f"""Analyze this candidate's project description for a {role.value.lower()} position. Evaluate:
+        prompt = f"""Analyze this candidate's project description for a {(role.value if hasattr(role, 'value') else str(role)).lower()} position. Evaluate:
 
 1. **Technical Complexity:** How difficult does the tech stack and implementation sound?
 2. **Candidate's Role:** Did they lead, work solo, or just contribute? What was their specific involvement?
