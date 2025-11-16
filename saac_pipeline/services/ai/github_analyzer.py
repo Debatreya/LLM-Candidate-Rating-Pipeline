@@ -16,14 +16,22 @@ class GitHubAnalyzer:
     def __init__(self):
         self.gemini = GeminiClient()
         self.logger = setup_logging()
+        # Use GitHub token for higher rate limits (5000 requests/hour)
         self.github_token = config.settings.github_token
+        if self.github_token:
+            self.logger.info("Using GitHub API with authentication (5000 requests/hour)")
+        else:
+            self.logger.warning("No GitHub token - using public API (60 requests/hour)")
     
     async def fetch_github_data(self, username: str) -> Dict[str, Any]:
         """Fetch GitHub profile data via API."""
-        if not self.github_token:
-            self.logger.warning("No GitHub token provided, using public API with rate limits")
         
-        headers = {}
+        headers = {
+            "Accept": "application/vnd.github.v3+json",
+            "User-Agent": "SAAC-Pipeline/1.0"
+        }
+        
+        # Add authorization header if token is available
         if self.github_token:
             headers["Authorization"] = f"token {self.github_token}"
         

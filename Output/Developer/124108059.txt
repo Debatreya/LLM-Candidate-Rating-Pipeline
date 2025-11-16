@@ -1,0 +1,52 @@
+================================================================================
+SAAC CANDIDATE EVALUATION REPORT
+================================================================================
+Candidate: Tanmay Gupta
+Roll Number: 124108059
+Role: Role.DEVELOPER
+Processed: 2025-11-16 10:55:04
+
+SOURCES ANALYZED:
+  • Resume: Successfully analyzed: 1567 characters of resume content including experience and projects
+  • GitHub: Successfully analyzed: Profile activity and repositories from https://github.com/tanmay1406
+  • LinkedIn: Profile provided: https://www.linkedin.com/in/tanmay-gupta-4074b7325?utm_source=share&utm_campaign=share_via&utm_content=profile&utm_medium=android_app (manual review recommended)
+  • Form Responses: Comprehensive data: detailed motivation, additional technical skills listed, team workflow described plus complete skill ratings
+
+FINAL SCORE: 83/100
+
+SCORE BREAKDOWN:
+  • frontend_ui_ux_development: 24 points
+  • backend_data_management: 24 points
+  • version_control_collaboration: 20 points
+  • project_portfolio_practical_experience: 12 points
+
+EXECUTIVE SUMMARY:
+  • Candidate scored 83/100 points
+  • Average skill self-rating: 3.2/5
+  • Recommend manual review due to automated analysis limitations
+
+DETAILED ANALYSIS:
+
+Motivation & Fit:
+  I want to join SAAC so that I can actually contribute to a project , help out our institute and also learn new tech and develop problem solving skills. Also get better in development while actually wo...
+
+Technical Prowess:
+  Self-reported skills average 3.2/5. Manual technical assessment recommended.
+
+Project Portfolio:
+  Project details available but require manual review.
+
+Collaboration Potential:
+  Collaboration potential needs manual assessment.
+
+🚩 RED FLAGS / CONCERNS:
+  • Automated analysis incomplete - requires manual review
+
+💡 SUGGESTED INTERVIEW QUESTIONS:
+  • Can you elaborate on your experience with developer technologies?
+  • Tell us more about your most challenging project and your specific role in it.
+  • How do you see yourself contributing to SAAC's mission and goals?
+
+RECOMMENDATION: Manual Review Required
+
+================================================================================

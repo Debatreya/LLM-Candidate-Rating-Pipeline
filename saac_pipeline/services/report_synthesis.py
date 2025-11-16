@@ -274,9 +274,26 @@ Be thorough, fair, and evidence-based. Each score should be justified by specifi
                 if "data_sources" not in report_data:
                     report_data["data_sources"] = data_sources
                 
+                # Fix category scores if they contain objects with justifications
+                if "category_scores" in report_data:
+                    fixed_scores = {}
+                    for key, value in report_data["category_scores"].items():
+                        if isinstance(value, dict) and "score" in value:
+                            # Extract just the numeric score from objects like {'score': 30, 'justification': '...'}
+                            fixed_scores[key] = int(value["score"])
+                        elif isinstance(value, (int, float)):
+                            fixed_scores[key] = int(value)
+                        else:
+                            # Fallback: try to convert to int
+                            try:
+                                fixed_scores[key] = int(str(value).split()[0])  # Extract first number
+                            except:
+                                fixed_scores[key] = 0
+                    report_data["category_scores"] = fixed_scores
+                
                 # Ensure scores are valid
                 if "final_score" not in report_data:
-                    report_data["final_score"] = sum(parsed_data.get("category_scores", {}).values())
+                    report_data["final_score"] = sum(report_data.get("category_scores", {}).values())
                 
                 if "category_scores" not in report_data:
                     # Fallback scoring if AI didn't provide category breakdown

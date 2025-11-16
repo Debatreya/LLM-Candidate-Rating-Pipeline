@@ -141,13 +141,14 @@ def extract_github_username(url: str) -> Optional[str]:
         r'github\.com/([^/]+)/[^/]+',
     ]
     
+    # Don't convert to lowercase! GitHub usernames are case-sensitive
     for pattern in patterns:
-        match = re.search(pattern, url.lower())
+        match = re.search(pattern, url, re.IGNORECASE)
         if match:
             username = match.group(1)
-            # Filter out common GitHub paths
-            if username not in ['orgs', 'settings', 'notifications', 'explore']:
-                return username
+            # Filter out common GitHub paths (case-insensitive check)
+            if username.lower() not in ['orgs', 'settings', 'notifications', 'explore']:
+                return username  # Return original case
     return None
 
 

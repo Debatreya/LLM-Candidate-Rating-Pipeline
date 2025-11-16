@@ -1,0 +1,52 @@
+================================================================================
+SAAC CANDIDATE EVALUATION REPORT
+================================================================================
+Candidate: Nitesh Gupta
+Roll Number: 123109031
+Role: Role.DEVELOPER
+Processed: 2025-11-16 10:55:07
+
+SOURCES ANALYZED:
+  • Resume: Successfully analyzed: 1840 characters of resume content including experience and projects
+  • GitHub: Successfully analyzed: Profile activity and repositories from https://github.com/nitesh-gupta-64
+  • LinkedIn: Profile provided: https://www.linkedin.com/in/niteshgupta64 (manual review recommended)
+  • Form Responses: Comprehensive data: detailed motivation, additional technical skills listed, team workflow described plus complete skill ratings
+
+FINAL SCORE: 85/100
+
+SCORE BREAKDOWN:
+  • frontend_ui_ux_development: 25 points
+  • backend_data_management: 25 points
+  • version_control_collaboration: 21 points
+  • project_portfolio_practical_experience: 12 points
+
+EXECUTIVE SUMMARY:
+  • Candidate scored 85/100 points
+  • Average skill self-rating: 4.0/5
+  • Recommend manual review due to automated analysis limitations
+
+DETAILED ANALYSIS:
+
+Motivation & Fit:
+  To collaborate with different developers and designers of my college and increase my development as well as social skills...
+
+Technical Prowess:
+  Self-reported skills average 4.0/5. Manual technical assessment recommended.
+
+Project Portfolio:
+  Project details available but require manual review.
+
+Collaboration Potential:
+  Collaboration potential needs manual assessment.
+
+🚩 RED FLAGS / CONCERNS:
+  • Automated analysis incomplete - requires manual review
+
+💡 SUGGESTED INTERVIEW QUESTIONS:
+  • Can you elaborate on your experience with developer technologies?
+  • Tell us more about your most challenging project and your specific role in it.
+  • How do you see yourself contributing to SAAC's mission and goals?
+
+RECOMMENDATION: Manual Review Required
+
+================================================================================
