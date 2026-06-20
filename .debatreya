@@ -3,7 +3,7 @@
   "name": "LLM Candidate Rating Pipeline",
   "tagline": "Automates evaluation of candidate induction responses using an LLM-based scoring pipeline.",
   "description": "Created to evaluate induction responses of candidates using an LLM pipeline. And Actually put this into work. Candidates fill a google form, when this program is run, it fetches form responses and generate scores and personalised interviewing questions for each candidate.",
-  "techStack": ["Python"],
+  "techStack": ["Python", "Gemini-API"],
   "links": {
     "github": "https://github.com/Debatreya/LLM-Candidate-Rating-Pipeline",
     "demo": ""
